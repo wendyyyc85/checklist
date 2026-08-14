@@ -1,0 +1,14 @@
+{
+  "name": "攤位購買清單",
+  "short_name": "攤位清單",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4EEE2",
+  "theme_color": "#191713",
+  "icons": [
+    { "src": "./icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

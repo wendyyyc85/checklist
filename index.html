@@ -1,0 +1,787 @@
+<meta charset="utf-8">
+<title>攤位購買清單</title>
+<meta name="theme-color" content="#191713">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="攤位清單">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="icon" href="./icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+:root{
+  --paper:#F4EEE2;
+  --paper2:#FBF7EF;
+  --ink:#191713;
+  --ink60:#6B6357;
+  --ink30:#B6AC9B;
+  --line:#DCD1BC;
+  --red:#D93A1F;
+  --red-dk:#A82A13;
+  --green:#1E7A63;
+  --gold:#C98A17;
+  --shadow:0 2px 0 rgba(25,23,19,.14);
+  --f-disp:"Zen Kaku Gothic New","Noto Serif TC","PingFang TC","Heiti TC",system-ui,sans-serif;
+  --f-body:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--f-body);color:var(--ink);
+  background:var(--paper);
+  background-image:radial-gradient(rgba(25,23,19,.045) 1px,transparent 1px);
+  background-size:4px 4px;
+}
+#app{max-width:540px;margin:0 auto;min-height:100vh;position:relative;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+
+/* ── top bar ── */
+.topbar{position:sticky;top:0;z-index:40;background:var(--ink);color:var(--paper2);
+  padding:calc(10px + env(safe-area-inset-top)) 14px 0;}
+.tbrow{display:flex;align-items:center;gap:10px}
+.brand{font-family:var(--f-disp);font-weight:800;font-size:17px;letter-spacing:.06em;flex:1;
+  display:flex;align-items:center;gap:8px;min-width:0}
+.brand b{background:var(--red);color:#fff;padding:2px 7px;border-radius:3px;font-size:12px;letter-spacing:.12em;flex:none}
+.brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.92;font-weight:600;font-size:15px}
+.iconbtn{background:none;border:1px solid rgba(255,255,255,.28);color:var(--paper2);width:34px;height:34px;
+  border-radius:8px;font-size:17px;line-height:1;display:grid;place-items:center;flex:none}
+.stats{display:flex;align-items:baseline;gap:6px;padding:8px 0 10px;font-size:12px;color:#CFC6B6;letter-spacing:.04em}
+.stats i{font-style:normal;font-family:var(--f-disp);font-size:20px;font-weight:800;color:#fff}
+.stats .sep{opacity:.35}
+.bar{height:5px;background:rgba(255,255,255,.16);border-radius:99px;overflow:hidden;margin-bottom:10px}
+.bar>div{height:100%;background:linear-gradient(90deg,var(--gold),var(--red));width:0;transition:width .35s cubic-bezier(.2,.8,.3,1)}
+
+/* ── controls ── */
+.controls{padding:12px 14px 4px;position:sticky;top:0;z-index:20}
+.search{width:100%;border:1.5px solid var(--line);background:var(--paper2);border-radius:10px;
+  padding:11px 12px;font-size:15px;font-family:inherit;color:var(--ink);box-shadow:var(--shadow)}
+.search::placeholder{color:var(--ink30)}
+.chips{display:flex;gap:7px;margin-top:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1.5px solid var(--line);background:var(--paper2);color:var(--ink60);
+  padding:7px 13px;border-radius:99px;font-size:13px;font-weight:700;letter-spacing:.03em}
+.chip.on{background:var(--ink);border-color:var(--ink);color:var(--paper2)}
+.chip.on.red{background:var(--red);border-color:var(--red)}
+
+/* ── item card ── */
+.list{padding:12px 14px 20px;display:flex;flex-direction:column;gap:10px}
+.grouphd{font-family:var(--f-disp);font-size:12px;font-weight:800;letter-spacing:.18em;color:var(--ink60);
+  padding:10px 2px 0;display:flex;align-items:center;gap:8px}
+.grouphd:before{content:"";height:1px;background:var(--line);flex:1;order:2}
+.card{background:var(--paper2);border:1.5px solid var(--line);border-radius:12px;box-shadow:var(--shadow);
+  display:flex;overflow:hidden;position:relative;transition:opacity .2s}
+.card.done{opacity:.5}
+.card.done .nm{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--red)}
+.stamp{width:58px;flex:none;border-right:1.5px dashed var(--line);display:grid;place-items:center;
+  background:repeating-linear-gradient(-45deg,transparent 0 6px,rgba(25,23,19,.025) 6px 12px)}
+.tick{width:32px;height:32px;border-radius:50%;border:2.5px solid var(--ink30);background:transparent;
+  display:grid;place-items:center;color:transparent;font-size:17px;font-weight:900;transition:.18s}
+.card.done .tick{background:var(--green);border-color:var(--green);color:#fff;transform:rotate(-8deg) scale(1.05)}
+.body{flex:1;padding:11px 12px;min-width:0}
+.r1{display:flex;align-items:flex-start;gap:8px}
+.nm{font-weight:700;font-size:15.5px;line-height:1.35;flex:1;word-break:break-word}
+.thumb{width:46px;height:46px;border-radius:7px;object-fit:cover;border:1.5px solid var(--line);flex:none;background:var(--paper)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.tag{font-size:11.5px;font-weight:800;letter-spacing:.05em;padding:3px 7px;border-radius:5px;
+  background:var(--ink);color:var(--paper2);font-family:var(--f-disp)}
+.tag.o{background:transparent;border:1.3px solid var(--line);color:var(--ink60)}
+.tag.pin{background:var(--red);color:#fff}
+.tag.money{background:var(--gold);color:#231a06}
+.note{font-size:12.5px;color:var(--ink60);margin-top:7px;line-height:1.5;white-space:pre-wrap}
+.must:after{content:"必";position:absolute;top:-1px;right:-1px;background:var(--red);color:#fff;
+  font-size:10px;font-weight:900;padding:3px 6px;border-bottom-left-radius:8px;letter-spacing:.1em}
+
+.empty{text-align:center;padding:60px 30px;color:var(--ink60)}
+.empty h3{font-family:var(--f-disp);font-size:17px;margin:0 0 8px;color:var(--ink)}
+.empty p{font-size:13.5px;line-height:1.7;margin:0}
+
+/* ── bottom nav ── */
+.tabbar{position:fixed;bottom:0;left:0;right:0;z-index:45;background:var(--ink);
+  display:flex;max-width:540px;margin:0 auto;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;background:none;border:0;color:rgba(255,255,255,.45);padding:11px 0 13px;
+  font-family:var(--f-disp);font-size:12px;font-weight:800;letter-spacing:.16em;display:grid;gap:3px;justify-items:center}
+.tabbar button em{font-style:normal;font-size:18px;line-height:1}
+.tabbar button.on{color:#fff}
+.tabbar button.on em{transform:translateY(-1px)}
+.fab{position:fixed;right:calc(50% - 270px + 16px);bottom:calc(84px + env(safe-area-inset-bottom));z-index:46;
+  width:56px;height:56px;border-radius:50%;background:var(--red);color:#fff;border:0;font-size:28px;
+  box-shadow:0 6px 18px rgba(217,58,31,.42);display:grid;place-items:center;line-height:1;padding-bottom:3px}
+@media(max-width:571px){.fab{right:16px}}
+
+/* ── map ── */
+.maptabs{display:flex;gap:7px;padding:12px 14px 8px;overflow-x:auto;scrollbar-width:none}
+.maptabs::-webkit-scrollbar{display:none}
+#mapStage{position:relative;overflow:hidden;background:#E7DFCF;border-top:1.5px solid var(--line);
+  border-bottom:1.5px solid var(--line);height:calc(100vh - 250px);min-height:330px;touch-action:none}
+#mapCanvas{position:absolute;top:0;left:0;width:100%;transform-origin:0 0}
+#mapCanvas img{width:100%;display:block}
+.pin{position:absolute;transform:translate(-50%,-100%);transform-origin:bottom center;font-size:0}
+.pin b{display:block;background:var(--red);color:#fff;font-size:11px;font-weight:900;padding:4px 7px;
+  border-radius:6px;white-space:nowrap;border:1.5px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.35);max-width:110px;
+  overflow:hidden;text-overflow:ellipsis;font-family:var(--f-disp)}
+.pin.done b{background:var(--green)}
+.pin i{display:block;width:2px;height:8px;background:#fff;margin:0 auto;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.mapctl{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;z-index:5}
+.mapctl button{width:38px;height:38px;border-radius:9px;border:1.5px solid var(--line);background:rgba(251,247,239,.94);
+  font-size:17px;font-weight:800;color:var(--ink);box-shadow:var(--shadow)}
+.banner{background:var(--red);color:#fff;padding:11px 14px;font-size:13.5px;font-weight:700;
+  display:flex;align-items:center;gap:10px}
+.banner button{margin-left:auto;background:rgba(0,0,0,.25);border:0;color:#fff;padding:6px 11px;border-radius:6px;font-size:12px;font-weight:700}
+.maphint{padding:10px 14px 0;font-size:12px;color:var(--ink60);line-height:1.6}
+
+/* ── sheet ── */
+.sheet{position:fixed;inset:0;z-index:60;display:none}
+.sheet.on{display:block}
+.scrim{position:absolute;inset:0;background:rgba(25,23,19,.5);backdrop-filter:blur(2px);animation:fade .2s}
+.panel{position:absolute;left:0;right:0;bottom:0;max-width:540px;margin:0 auto;background:var(--paper);
+  border-radius:18px 18px 0 0;max-height:92vh;overflow-y:auto;animation:up .26s cubic-bezier(.2,.9,.3,1);
+  padding-bottom:calc(16px + env(safe-area-inset-bottom));border-top:2px solid var(--ink)}
+@keyframes up{from{transform:translateY(100%)}}
+@keyframes fade{from{opacity:0}}
+.phd{position:sticky;top:0;background:var(--paper);padding:16px 16px 10px;display:flex;align-items:center;gap:10px;
+  border-bottom:1.5px solid var(--line);z-index:2}
+.phd h2{font-family:var(--f-disp);font-size:16px;margin:0;flex:1;letter-spacing:.06em}
+.pbody{padding:14px 16px}
+label{display:block;font-size:11.5px;font-weight:800;letter-spacing:.12em;color:var(--ink60);margin:14px 0 6px;font-family:var(--f-disp)}
+label:first-child{margin-top:0}
+input[type=text],input[type=number],textarea,select{width:100%;border:1.5px solid var(--line);background:var(--paper2);
+  border-radius:9px;padding:11px 12px;font-size:16px;font-family:inherit;color:var(--ink)}
+textarea{min-height:70px;resize:vertical;line-height:1.5}
+.row{display:flex;gap:10px}
+.row>div{flex:1}
+.btn{width:100%;padding:14px;border:0;border-radius:10px;background:var(--ink);color:var(--paper2);
+  font-size:15px;font-weight:800;font-family:var(--f-disp);letter-spacing:.1em;margin-top:18px}
+.btn.red{background:var(--red)}
+.btn.ghost{background:transparent;color:var(--red);border:1.5px solid var(--line);margin-top:8px}
+.btn.line{background:var(--paper2);color:var(--ink);border:1.5px solid var(--ink);margin-top:8px}
+.toggle{display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid var(--line);border-radius:10px;
+  background:var(--paper2);margin-top:14px;font-size:14px;font-weight:700}
+.toggle.on{border-color:var(--red);background:#FDEEE9;color:var(--red-dk)}
+.sw{width:44px;height:26px;border-radius:99px;background:var(--ink30);position:relative;transition:.2s;flex:none;margin-left:auto}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.toggle.on .sw{background:var(--red)}
+.toggle.on .sw:after{left:21px}
+.imgrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.imgbox{position:relative;width:76px;height:76px;border-radius:9px;overflow:hidden;border:1.5px solid var(--line)}
+.imgbox img{width:100%;height:100%;object-fit:cover;display:block}
+.imgbox button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;
+  background:rgba(25,23,19,.78);color:#fff;font-size:13px;line-height:1;display:grid;place-items:center}
+.addimg{width:76px;height:76px;border-radius:9px;border:1.5px dashed var(--ink30);background:var(--paper2);
+  display:grid;place-items:center;font-size:22px;color:var(--ink60);gap:0}
+.menuitem{display:flex;align-items:center;gap:12px;padding:15px 4px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600}
+.menuitem em{font-style:normal;font-size:18px;width:24px;text-align:center}
+.menuitem.danger{color:var(--red)}
+#lightbox{position:fixed;inset:0;z-index:80;background:rgba(15,13,10,.94);display:none;place-items:center;padding:20px}
+#lightbox.on{display:grid}
+#lightbox img{max-width:100%;max-height:86vh;border-radius:8px}
+#toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(14px);
+  background:var(--ink);color:var(--paper2);padding:11px 18px;border-radius:99px;font-size:13.5px;font-weight:700;
+  z-index:90;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap;max-width:88vw}
+#toast.on{opacity:1;transform:translateX(-50%)}
+.hide{display:none!important}
+</style>
+
+<div id="app">
+  <div class="topbar">
+    <div class="tbrow">
+      <div class="brand"><b>攤位</b><span id="evName">我的購買清單</span></div>
+      <button class="iconbtn" id="btnMenu">⋯</button>
+    </div>
+    <div class="stats">
+      <i id="stDone">0</i>/<span id="stAll">0</span> 已買
+      <span class="sep">｜</span>已花 <i id="stSpent">$0</i>
+      <span class="sep">｜</span>預估 <span id="stTotal">$0</span>
+    </div>
+    <div class="bar"><div id="barFill"></div></div>
+  </div>
+
+  <div id="memWarn" class="banner hide" style="background:var(--gold);color:#231a06">⚠ 這是預覽模式，資料不會保存。請下載檔案後從手機開啟。</div>
+
+  <!-- LIST -->
+  <div id="viewList">
+    <div class="controls">
+      <input class="search" id="q" type="text" placeholder="搜尋品名、攤位、社團…">
+      <div class="chips" id="chips">
+        <button class="chip on" data-f="all">全部</button>
+        <button class="chip red" data-f="must">★ 必買</button>
+        <button class="chip" data-f="todo">未買到</button>
+        <button class="chip" data-f="done">已買到</button>
+        <button class="chip" data-f="sort">依攤位排序</button>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <!-- MAP -->
+  <div id="viewMap" class="hide">
+    <div id="pinBanner" class="banner hide">
+      📍 點一下地圖上的攤位位置
+      <button id="cancelPin">取消</button>
+    </div>
+    <div class="chips maptabs" id="mapTabs"></div>
+    <div id="mapStage">
+      <div id="mapCanvas"></div>
+      <div class="mapctl">
+        <button id="zIn">＋</button>
+        <button id="zOut">－</button>
+        <button id="zRst">⤢</button>
+      </div>
+    </div>
+    <div class="maphint" id="mapHint"></div>
+  </div>
+
+  <div class="tabbar">
+    <button class="on" data-tab="list"><em>☰</em>清單</button>
+    <button data-tab="map"><em>◈</em>攤位圖</button>
+  </div>
+  <button class="fab" id="btnAdd">＋</button>
+</div>
+
+<!-- EDIT SHEET -->
+<div class="sheet" id="shEdit">
+  <div class="scrim" data-close></div>
+  <div class="panel">
+    <div class="phd"><h2 id="edTitle">新增品項</h2><button class="iconbtn" style="border-color:var(--line);color:var(--ink)" data-close>✕</button></div>
+    <div class="pbody">
+      <label>品名 / 商品</label>
+      <input type="text" id="fName" placeholder="例：壓克力吊飾 A 款">
+      <div class="row">
+        <div><label>攤位號碼</label><input type="text" id="fBooth" placeholder="A12"></div>
+        <div><label>社團 / 賣家</label><input type="text" id="fSeller" placeholder="選填"></div>
+      </div>
+      <div class="row">
+        <div><label>單價</label><input type="number" id="fPrice" inputmode="numeric" placeholder="0"></div>
+        <div><label>數量</label><input type="number" id="fQty" inputmode="numeric" value="1"></div>
+      </div>
+      <label>備註</label>
+      <textarea id="fNote" placeholder="限量 / 預購已付訂 / 要記得問…"></textarea>
+      <label>參考圖片</label>
+      <div class="imgrow" id="imgRow"></div>
+      <div class="toggle" id="tMust">★ 必買（優先跑）<span class="sw"></span></div>
+      <button class="btn line" id="btnPin">📍 在攤位圖上標記位置</button>
+      <button class="btn" id="btnSave">儲存</button>
+      <button class="btn ghost hide" id="btnDel">刪除這個品項</button>
+    </div>
+  </div>
+</div>
+
+<!-- MENU SHEET -->
+<div class="sheet" id="shMenu">
+  <div class="scrim" data-close></div>
+  <div class="panel">
+    <div class="phd"><h2>選單</h2><button class="iconbtn" style="border-color:var(--line);color:var(--ink)" data-close>✕</button></div>
+    <div class="pbody">
+      <div class="menuitem" id="mBulk"><em>⇥</em>批次貼上新增清單</div>
+      <div class="menuitem" id="mUpMap"><em>◈</em>上傳攤位圖</div>
+      <div class="menuitem" id="mRename"><em>✎</em>修改活動名稱</div>
+      <div class="menuitem" id="mExport"><em>⧉</em>複製清單文字</div>
+      <div class="menuitem" id="mBackup"><em>⇩</em>匯出備份檔（含圖片）</div>
+      <div class="menuitem" id="mRestore"><em>⇧</em>從備份檔還原</div>
+      <div class="menuitem" id="mDelMap"><em>⌫</em>刪除目前這張攤位圖</div>
+      <div class="menuitem danger" id="mClear"><em>⚠</em>清空所有資料</div>
+    </div>
+  </div>
+</div>
+
+<!-- BULK SHEET -->
+<div class="sheet" id="shBulk">
+  <div class="scrim" data-close></div>
+  <div class="panel">
+    <div class="phd"><h2>批次新增</h2><button class="iconbtn" style="border-color:var(--line);color:var(--ink)" data-close>✕</button></div>
+    <div class="pbody">
+      <p style="font-size:13px;color:var(--ink60);line-height:1.7;margin:0 0 4px">
+        一行一個品項。可寫成：<br><code style="background:var(--paper2);padding:2px 5px;border-radius:4px;border:1px solid var(--line)">A12 壓克力吊飾 500 x2</code><br>
+        開頭的攤位號碼、數字金額、x2 數量會自動辨識。
+      </p>
+      <textarea id="bulkTxt" style="min-height:190px" placeholder="A12 壓克力吊飾 500 x2&#10;B03 場刊 300&#10;C21 徽章組"></textarea>
+      <button class="btn" id="btnBulk">加入清單</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox"><img id="lbImg" alt=""></div>
+<div id="toast"></div>
+<input type="file" id="fileItem" accept="image/*" class="hide" multiple>
+<input type="file" id="fileMap" accept="image/*" class="hide">
+<input type="file" id="fileBak" accept=".json,application/json" class="hide">
+
+<script>
+(function(){
+"use strict";
+var K_CFG="cfg_v1", K_ITEMS="items_v1";
+var cfg={ev:"我的購買清單",maps:[],active:null};
+var items=[], filter="all", sortBooth=false, query="";
+var editing=null, editImgs=[], pinMode=null, tab="list";
+var mapImgCache={}, itemImgCache={};
+
+var $=function(s){return document.querySelector(s)}, $$=function(s){return[].slice.call(document.querySelectorAll(s))};
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+var tmr;
+function toast(m){var t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tmr);tmr=setTimeout(function(){t.classList.remove("on")},1900)}
+
+/* storage — 全部存在這台手機，不需要網路 */
+var DB=null,SMODE="mem",mem={};
+function openDB(){
+  return new Promise(function(res){
+    var done=false,fin=function(){if(!done){done=true;res()}};
+    setTimeout(fin,2500);
+    try{
+      var r=indexedDB.open("boothlist_v1",1);
+      r.onupgradeneeded=function(e){try{e.target.result.createObjectStore("kv")}catch(_){}};
+      r.onsuccess=function(e){DB=e.target.result;SMODE="idb";fin()};
+      r.onerror=function(){fin()};
+      r.onblocked=function(){fin()};
+    }catch(e){fin()}
+  });
+}
+function idbReq(mode,fn){
+  return new Promise(function(res,rej){
+    try{var tx=DB.transaction("kv",mode),rq=fn(tx.objectStore("kv"));
+      rq.onsuccess=function(){res(rq.result)};rq.onerror=function(){rej(rq.error)};
+    }catch(e){rej(e)}
+  });
+}
+async function initStore(){
+  await openDB();
+  if(SMODE!=="idb"){
+    try{localStorage.setItem("__t","1");localStorage.removeItem("__t");SMODE="ls"}catch(e){SMODE="mem"}
+  }
+  if(SMODE==="mem")$("#memWarn").classList.remove("hide");
+}
+async function sget(k){
+  if(SMODE==="idb"){try{var v=await idbReq("readonly",function(s){return s.get(k)});return v===undefined?null:v}catch(e){return null}}
+  if(SMODE==="ls"){try{var t=localStorage.getItem(k);return t?JSON.parse(t):null}catch(e){return null}}
+  return mem[k]===undefined?null:mem[k];
+}
+async function sset(k,v){
+  if(SMODE==="idb"){try{await idbReq("readwrite",function(s){return s.put(v,k)});return true}catch(e){toast("儲存失敗");return false}}
+  if(SMODE==="ls"){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast("手機儲存空間已滿，圖片請少一點");return false}}
+  mem[k]=v;return true;
+}
+async function sdel(k){
+  if(SMODE==="idb"){try{await idbReq("readwrite",function(s){return s.delete(k)})}catch(e){}return}
+  if(SMODE==="ls"){try{localStorage.removeItem(k)}catch(e){}return}
+  delete mem[k];
+}
+var saveT;
+function saveItems(){clearTimeout(saveT);saveT=setTimeout(function(){sset(K_ITEMS,items)},350)}
+function saveCfg(){sset(K_CFG,cfg)}
+
+/* image compress */
+function compress(file,maxDim,q){
+  return new Promise(function(res,rej){
+    var img=new Image(), url=URL.createObjectURL(file);
+    img.onload=function(){
+      var w=img.naturalWidth,h=img.naturalHeight,s=Math.min(1,maxDim/Math.max(w,h));
+      var c=document.createElement("canvas");c.width=Math.round(w*s);c.height=Math.round(h*s);
+      var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+      x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      res(c.toDataURL("image/jpeg",q));
+    };
+    img.onerror=function(){URL.revokeObjectURL(url);rej(new Error("讀取失敗"))};
+    img.src=url;
+  });
+}
+
+function shrinkSrc(src,maxDim,q){
+  return new Promise(function(res,rej){
+    var img=new Image();
+    img.onload=function(){
+      var w=img.naturalWidth,h=img.naturalHeight,s2=Math.min(1,maxDim/Math.max(w,h));
+      var c=document.createElement("canvas");c.width=Math.round(w*s2);c.height=Math.round(h*s2);
+      var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+      x.drawImage(img,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",q));
+    };
+    img.onerror=function(){rej(new Error("x"))};img.src=src;
+  });
+}
+
+/* ── render list ── */
+function calc(){
+  var done=items.filter(function(i){return i.bought});
+  var sum=function(a){return a.reduce(function(t,i){return t+(+i.price||0)*(+i.qty||1)},0)};
+  $("#stDone").textContent=done.length;
+  $("#stAll").textContent=items.length;
+  $("#stSpent").textContent="$"+sum(done).toLocaleString();
+  $("#stTotal").textContent="$"+sum(items).toLocaleString();
+  $("#barFill").style.width=(items.length?done.length/items.length*100:0)+"%";
+}
+function boothKey(b){
+  b=(b||"").trim();if(!b)return "\uffff";
+  var m=b.match(/^([A-Za-z\u4e00-\u9fa5]*)\s*0*(\d*)/);
+  return (m?m[1].toUpperCase():b)+"_"+String(m&&m[2]?m[2]:"").padStart(6,"0");
+}
+function visible(){
+  var out=items.filter(function(i){
+    if(filter==="must"&&!i.must)return false;
+    if(filter==="todo"&&i.bought)return false;
+    if(filter==="done"&&!i.bought)return false;
+    if(query){
+      var s=(i.name+" "+(i.booth||"")+" "+(i.seller||"")+" "+(i.note||"")).toLowerCase();
+      if(s.indexOf(query.toLowerCase())<0)return false;
+    }
+    return true;
+  });
+  if(sortBooth)out.sort(function(a,b){return boothKey(a.booth)<boothKey(b.booth)?-1:1});
+  return out;
+}
+function render(){
+  calc();
+  var L=$("#list"),v=visible();
+  if(!items.length){
+    L.innerHTML='<div class="empty"><h3>還沒有任何品項</h3><p>按右下角 ＋ 新增，<br>或用右上角「⋯ → 批次貼上新增清單」<br>一次把整份清單倒進來。</p></div>';return;
+  }
+  if(!v.length){L.innerHTML='<div class="empty"><p>沒有符合的品項</p></div>';return;}
+  var html="",last=null;
+  v.forEach(function(i){
+    if(sortBooth){
+      var g=(i.booth||"未填攤位").trim()||"未填攤位";
+      if(g!==last){last=g;html+='<div class="grouphd">'+esc(g)+'</div>'}
+    }
+    var hasPin=i.pins&&i.pins.length;
+    html+='<div class="card'+(i.bought?" done":"")+(i.must?" must":"")+'" data-id="'+i.id+'">'
+      +'<div class="stamp" data-act="tick"><div class="tick">✓</div></div>'
+      +'<div class="body" data-act="edit">'
+      +'<div class="r1"><div class="nm">'+esc(i.name||"(未命名)")+'</div>'
+      +(i.thumb?'<img class="thumb" src="'+i.thumb+'" alt="">':'')+'</div>'
+      +'<div class="meta">'
+      +(i.booth?'<span class="tag">'+esc(i.booth)+'</span>':'')
+      +(i.seller?'<span class="tag o">'+esc(i.seller)+'</span>':'')
+      +(+i.price?'<span class="tag money">$'+(+i.price)+(+i.qty>1?" ×"+i.qty:"")+'</span>':(+i.qty>1?'<span class="tag o">×'+i.qty+'</span>':''))
+      +(hasPin?'<span class="tag pin" data-act="goto">📍 地圖</span>':'')
+      +'</div>'
+      +(i.note?'<div class="note">'+esc(i.note)+'</div>':'')
+      +'</div></div>';
+  });
+  L.innerHTML=html;
+}
+
+$("#list").addEventListener("click",function(e){
+  var card=e.target.closest(".card");if(!card)return;
+  var it=items.filter(function(x){return x.id===card.dataset.id})[0];if(!it)return;
+  var act=e.target.closest("[data-act]");act=act?act.dataset.act:"";
+  if(act==="tick"){it.bought=!it.bought;saveItems();render();if(it.bought)toast("✓ "+(it.name||"已買到"));}
+  else if(act==="goto"){gotoPin(it)}
+  else openEdit(it);
+});
+$("#q").addEventListener("input",function(e){query=e.target.value;render()});
+$("#chips").addEventListener("click",function(e){
+  var b=e.target.closest(".chip");if(!b)return;
+  if(b.dataset.f==="sort"){sortBooth=!sortBooth;b.classList.toggle("on",sortBooth)}
+  else{filter=b.dataset.f;$$("#chips .chip").forEach(function(c){if(c.dataset.f!=="sort")c.classList.toggle("on",c===b)})}
+  render();
+});
+
+/* ── edit sheet ── */
+function openSheet(id){$(id).classList.add("on")}
+function closeSheet(id){$(id).classList.remove("on")}
+$$("[data-close]").forEach(function(el){el.addEventListener("click",function(){el.closest(".sheet").classList.remove("on")})});
+
+async function openEdit(it){
+  editing=it||{id:uid(),name:"",booth:"",seller:"",price:"",qty:1,note:"",must:false,bought:false,thumb:"",pins:[]};
+  $("#edTitle").textContent=it?"編輯品項":"新增品項";
+  $("#fName").value=editing.name||"";$("#fBooth").value=editing.booth||"";
+  $("#fSeller").value=editing.seller||"";$("#fPrice").value=editing.price||"";
+  $("#fQty").value=editing.qty||1;$("#fNote").value=editing.note||"";
+  $("#tMust").classList.toggle("on",!!editing.must);
+  $("#btnDel").classList.toggle("hide",!it);
+  editImgs=[];renderImgs();
+  openSheet("#shEdit");
+  if(it&&it.imgN){
+    var got=itemImgCache[it.id]||await sget("img_"+it.id);
+    if(got){itemImgCache[it.id]=got;editImgs=got.slice();renderImgs()}
+  }
+}
+function renderImgs(){
+  var h="";
+  editImgs.forEach(function(src,idx){
+    h+='<div class="imgbox"><img src="'+src+'" data-i="'+idx+'" alt=""><button data-del="'+idx+'">✕</button></div>';
+  });
+  if(editImgs.length<4)h+='<button class="addimg" id="addImg">＋</button>';
+  $("#imgRow").innerHTML=h;
+}
+$("#imgRow").addEventListener("click",function(e){
+  if(e.target.id==="addImg"){$("#fileItem").click();return}
+  if(e.target.dataset.del!=null){editImgs.splice(+e.target.dataset.del,1);renderImgs();return}
+  if(e.target.tagName==="IMG"){$("#lbImg").src=e.target.src;$("#lightbox").classList.add("on")}
+});
+$("#lightbox").addEventListener("click",function(){this.classList.remove("on")});
+$("#fileItem").addEventListener("change",async function(e){
+  var fs=[].slice.call(e.target.files).slice(0,4-editImgs.length);
+  for(var i=0;i<fs.length;i++){
+    try{editImgs.push(await compress(fs[i],1100,.72))}catch(err){toast("圖片讀取失敗")}
+  }
+  renderImgs();e.target.value="";
+});
+$("#tMust").addEventListener("click",function(){this.classList.toggle("on")});
+
+async function saveEdit(silent){
+  var e=editing;
+  e.name=$("#fName").value.trim();e.booth=$("#fBooth").value.trim();
+  e.seller=$("#fSeller").value.trim();e.price=$("#fPrice").value;
+  e.qty=+$("#fQty").value||1;e.note=$("#fNote").value.trim();
+  e.must=$("#tMust").classList.contains("on");
+  if(!e.name&&!e.booth){toast("至少填品名或攤位");return false}
+  if(!e.name)e.name="("+e.booth+" 未命名)";
+  if(editImgs.length){
+    e.imgN=editImgs.length;
+    try{e.thumb=await shrinkSrc(editImgs[0],150,.55)}catch(err){e.thumb=editImgs[0]}
+    itemImgCache[e.id]=editImgs.slice();
+    await sset("img_"+e.id,editImgs);
+  }else{e.imgN=0;e.thumb="";delete itemImgCache[e.id];sdel("img_"+e.id)}
+  if(items.indexOf(e)<0)items.push(e);
+  saveItems();render();
+  if(!silent){closeSheet("#shEdit");toast("已儲存")}
+  return true;
+}
+$("#btnSave").addEventListener("click",function(){saveEdit(false)});
+$("#btnDel").addEventListener("click",function(){
+  if(!confirm("確定刪除「"+(editing.name||"")+"」？"))return;
+  items=items.filter(function(x){return x.id!==editing.id});
+  sdel("img_"+editing.id);saveItems();render();closeSheet("#shEdit");toast("已刪除");
+});
+$("#btnAdd").addEventListener("click",function(){openEdit(null)});
+
+/* ── map ── */
+var mz={s:1,x:0,y:0};
+function applyT(){
+  var c=$("#mapCanvas");
+  c.style.transform="translate("+mz.x+"px,"+mz.y+"px) scale("+mz.s+")";
+  $$("#mapCanvas .pin").forEach(function(p){p.style.scale=String(1/mz.s)});
+}
+function clampT(){
+  var st=$("#mapStage"),c=$("#mapCanvas");
+  var W=st.clientWidth,H=st.clientHeight,cw=c.offsetWidth*mz.s,ch=c.offsetHeight*mz.s;
+  mz.x=cw<=W?(W-cw)/2:Math.min(0,Math.max(W-cw,mz.x));
+  mz.y=ch<=H?(H-ch)/2:Math.min(0,Math.max(H-ch,mz.y));
+}
+function zoom(f,cx,cy){
+  var st=$("#mapStage").getBoundingClientRect();
+  cx=cx==null?st.width/2:cx-st.left; cy=cy==null?st.height/2:cy-st.top;
+  var ns=Math.max(1,Math.min(6,mz.s*f));f=ns/mz.s;
+  mz.x=cx-(cx-mz.x)*f;mz.y=cy-(cy-mz.y)*f;mz.s=ns;clampT();applyT();
+}
+$("#zIn").onclick=function(){zoom(1.5)};$("#zOut").onclick=function(){zoom(1/1.5)};
+$("#zRst").onclick=function(){mz={s:1,x:0,y:0};applyT()};
+
+async function renderMap(){
+  var tabs=cfg.maps.map(function(m){
+    return '<button class="chip'+(m.id===cfg.active?" on":"")+'" data-map="'+m.id+'">'+esc(m.name)+'</button>';
+  }).join("")+'<button class="chip" data-map="new">＋ 上傳攤位圖</button>';
+  $("#mapTabs").innerHTML=tabs;
+  var c=$("#mapCanvas");
+  if(!cfg.active){
+    c.innerHTML="";
+    $("#mapStage").style.display="none";
+    $("#mapHint").innerHTML='<div class="empty" style="padding:40px 20px"><h3>還沒有攤位圖</h3><p>點上面的「＋ 上傳攤位圖」<br>把主辦公布的攤位配置圖存進來，<br>之後就能離線在這裡放大看，<br>還可以幫清單品項標位置。</p></div>';
+    return;
+  }
+  $("#mapStage").style.display="";
+  var src=mapImgCache[cfg.active];
+  if(!src){src=await sget("map_"+cfg.active);mapImgCache[cfg.active]=src}
+  if(!src){c.innerHTML="";$("#mapHint").textContent="這張圖讀取失敗。";return}
+  var pins="";
+  items.forEach(function(i){
+    (i.pins||[]).forEach(function(p){
+      if(p.m!==cfg.active)return;
+      pins+='<div class="pin'+(i.bought?" done":"")+'" style="left:'+(p.x*100)+'%;top:'+(p.y*100)+'%" data-pin="'+i.id+'"><b>'+esc(i.booth||i.name)+'</b><i></i></div>';
+    });
+  });
+  c.innerHTML='<img src="'+src+'" alt="攤位圖" draggable="false">'+pins;
+  mz={s:1,x:0,y:0};applyT();
+  $("#mapHint").textContent="雙指縮放、單指拖曳。點標記可看是哪一項。";
+}
+$("#mapTabs").addEventListener("click",function(e){
+  var b=e.target.closest("[data-map]");if(!b)return;
+  if(b.dataset.map==="new"){$("#fileMap").click();return}
+  cfg.active=b.dataset.map;saveCfg();renderMap();
+});
+$("#fileMap").addEventListener("change",async function(e){
+  var f=e.target.files[0];if(!f)return;e.target.value="";
+  toast("處理圖片中…");
+  try{
+    var d=await compress(f,2200,.82);
+    var id=uid(),nm=prompt("這張圖的名稱？（例：1F 攤位圖）","攤位圖 "+(cfg.maps.length+1))||("攤位圖 "+(cfg.maps.length+1));
+    var ok=await sset("map_"+id,d);
+    if(!ok){toast("圖片太大或網路異常，請換小一點的圖");return}
+    mapImgCache[id]=d;cfg.maps.push({id:id,name:nm});cfg.active=id;saveCfg();
+    switchTab("map");renderMap();toast("已加入攤位圖");
+  }catch(err){toast("圖片讀取失敗")}
+});
+
+/* pin placing + tap detection */
+(function(){
+  var st=$("#mapStage"),start=null,pts={},lastD=0,moved=0,t0=0;
+  st.addEventListener("touchstart",function(e){
+    t0=Date.now();moved=0;
+    if(e.touches.length===1){start={x:e.touches[0].clientX-mz.x,y:e.touches[0].clientY-mz.y}}
+    else if(e.touches.length===2){lastD=dist(e.touches);start=null}
+  },{passive:true});
+  st.addEventListener("touchmove",function(e){
+    if(e.touches.length===2){
+      e.preventDefault();var d=dist(e.touches);
+      if(lastD){var r=$("#mapStage").getBoundingClientRect();
+        zoom(d/lastD,(e.touches[0].clientX+e.touches[1].clientX)/2,(e.touches[0].clientY+e.touches[1].clientY)/2)}
+      lastD=d;moved=99;
+    }else if(e.touches.length===1&&start){
+      var nx=e.touches[0].clientX-start.x,ny=e.touches[0].clientY-start.y;
+      moved+=Math.abs(nx-mz.x)+Math.abs(ny-mz.y);
+      mz.x=nx;mz.y=ny;clampT();applyT();
+      if(moved>6)e.preventDefault();
+    }
+  },{passive:false});
+  st.addEventListener("touchend",function(e){lastD=0;start=null});
+  function dist(t){var a=t[0].clientX-t[1].clientX,b=t[0].clientY-t[1].clientY;return Math.hypot(a,b)}
+  st.addEventListener("click",function(e){
+    if(moved>10&&Date.now()-t0<600)return;
+    var img=$("#mapCanvas img");if(!img)return;
+    if(pinMode){
+      var r=img.getBoundingClientRect();
+      var x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+      if(x<0||x>1||y<0||y>1)return;
+      var it=items.filter(function(i){return i.id===pinMode})[0];
+      if(it){it.pins=[{m:cfg.active,x:x,y:y}];saveItems()}
+      pinMode=null;$("#pinBanner").classList.add("hide");renderMap();render();toast("已標記位置");
+      return;
+    }
+    var p=e.target.closest("[data-pin]");
+    if(p){
+      var i2=items.filter(function(i){return i.id===p.dataset.pin})[0];
+      if(i2)openEdit(i2);
+    }
+  });
+})();
+$("#cancelPin").onclick=function(){pinMode=null;$("#pinBanner").classList.add("hide")};
+$("#btnPin").addEventListener("click",async function(){
+  if(!cfg.maps.length){toast("請先上傳攤位圖");return}
+  if(!(await saveEdit(true)))return;
+  pinMode=editing.id;closeSheet("#shEdit");
+  $("#pinBanner").classList.remove("hide");switchTab("map");renderMap();
+});
+function gotoPin(it){
+  var p=(it.pins||[])[0];if(!p)return;
+  cfg.active=p.m;saveCfg();switchTab("map");
+  renderMap().then(function(){
+    setTimeout(function(){
+      var st=$("#mapStage"),c=$("#mapCanvas");
+      mz.s=2.4;mz.x=st.clientWidth/2-p.x*c.offsetWidth*mz.s;mz.y=st.clientHeight/2-p.y*c.offsetHeight*mz.s;
+      clampT();applyT();
+    },60);
+  });
+}
+
+/* tabs */
+function switchTab(t){
+  tab=t;
+  $("#viewList").classList.toggle("hide",t!=="list");
+  $("#viewMap").classList.toggle("hide",t!=="map");
+  $("#btnAdd").classList.toggle("hide",t!=="list");
+  $$(".tabbar button").forEach(function(b){b.classList.toggle("on",b.dataset.tab===t)});
+  if(t==="map")renderMap();
+}
+$$(".tabbar button").forEach(function(b){b.addEventListener("click",function(){switchTab(b.dataset.tab)})});
+
+/* menu */
+$("#btnMenu").onclick=function(){openSheet("#shMenu")};
+$("#mBulk").onclick=function(){closeSheet("#shMenu");openSheet("#shBulk")};
+$("#mUpMap").onclick=function(){closeSheet("#shMenu");$("#fileMap").click()};
+$("#mRename").onclick=function(){
+  var n=prompt("活動名稱？",cfg.ev);if(n==null)return;
+  cfg.ev=n.trim()||"我的購買清單";$("#evName").textContent=cfg.ev;saveCfg();closeSheet("#shMenu");
+};
+$("#mDelMap").onclick=async function(){
+  if(!cfg.active){toast("目前沒有攤位圖");return}
+  if(!confirm("刪除目前這張攤位圖？（品項標記也會失效）"))return;
+  var id=cfg.active;await sdel("map_"+id);delete mapImgCache[id];
+  cfg.maps=cfg.maps.filter(function(m){return m.id!==id});
+  cfg.active=cfg.maps.length?cfg.maps[0].id:null;saveCfg();
+  items.forEach(function(i){i.pins=(i.pins||[]).filter(function(p){return p.m!==id})});saveItems();
+  closeSheet("#shMenu");renderMap();render();
+};
+$("#mExport").onclick=function(){
+  var t=cfg.ev+"\n";
+  items.slice().sort(function(a,b){return boothKey(a.booth)<boothKey(b.booth)?-1:1}).forEach(function(i){
+    t+=(i.bought?"[v] ":"[ ] ")+(i.booth?i.booth+" / ":"")+i.name+(+i.price?" $"+i.price:"")+(+i.qty>1?" x"+i.qty:"")+(i.note?" ("+i.note+")":"")+"\n";
+  });
+  try{navigator.clipboard.writeText(t);toast("已複製清單")}catch(e){
+    var a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();
+    try{document.execCommand("copy");toast("已複製清單")}catch(_){toast("複製失敗")}a.remove();
+  }
+  closeSheet("#shMenu");
+};
+$("#mClear").onclick=async function(){
+  if(!confirm("清空所有品項與攤位圖？此動作無法復原。"))return;
+  for(var i=0;i<items.length;i++)await sdel("img_"+items[i].id);
+  for(var j=0;j<cfg.maps.length;j++)await sdel("map_"+cfg.maps[j].id);
+  items=[];cfg={ev:"我的購買清單",maps:[],active:null};mapImgCache={};itemImgCache={};
+  await sset(K_ITEMS,items);await saveCfg();
+  $("#evName").textContent=cfg.ev;closeSheet("#shMenu");render();renderMap();toast("已清空");
+};
+
+/* backup */
+$("#mBackup").onclick=async function(){
+  toast("打包中…");
+  var pack={v:1,cfg:cfg,items:items,imgs:{},maps:{}};
+  for(var i=0;i<items.length;i++){var g=await sget("img_"+items[i].id);if(g)pack.imgs[items[i].id]=g}
+  for(var j=0;j<cfg.maps.length;j++){var m=await sget("map_"+cfg.maps[j].id);if(m)pack.maps[cfg.maps[j].id]=m}
+  var b=new Blob([JSON.stringify(pack)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(b);
+  a.download="攤位清單備份_"+new Date().toISOString().slice(0,10)+".json";
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+  closeSheet("#shMenu");
+};
+$("#mRestore").onclick=function(){closeSheet("#shMenu");$("#fileBak").click()};
+$("#fileBak").addEventListener("change",function(e){
+  var f=e.target.files[0];if(!f)return;e.target.value="";
+  var fr=new FileReader();
+  fr.onload=async function(){
+    try{
+      var p=JSON.parse(fr.result);
+      if(!p||!p.items)throw 0;
+      if(!confirm("還原備份會覆蓋目前資料，確定？"))return;
+      cfg=p.cfg||cfg;items=p.items||[];mapImgCache={};itemImgCache={};
+      for(var k in (p.imgs||{}))await sset("img_"+k,p.imgs[k]);
+      for(var m in (p.maps||{}))await sset("map_"+m,p.maps[m]);
+      await sset(K_ITEMS,items);await saveCfg();
+      $("#evName").textContent=cfg.ev;render();renderMap();toast("已還原");
+    }catch(err){toast("備份檔格式不對")}
+  };
+  fr.readAsText(f);
+});
+
+/* bulk */
+$("#btnBulk").onclick=function(){
+  var lines=$("#bulkTxt").value.split("\n"),n=0;
+  lines.forEach(function(ln){
+    ln=ln.trim();if(!ln)return;
+    var booth="",price="",qty=1;
+    var mb=ln.match(/^([A-Za-z]{0,3}-?\d{1,4}[A-Za-z]?)[\s,、.\-]+/);
+    if(mb){booth=mb[1];ln=ln.slice(mb[0].length)}
+    var mq=ln.match(/[x×*]\s*(\d{1,2})\b/i);
+    if(mq){qty=+mq[1];ln=ln.replace(mq[0],"")}
+    var mp=ln.match(/\$?\s*(\d{2,6})\s*(?:元)?\s*$/);
+    if(mp){price=mp[1];ln=ln.slice(0,mp.index)}
+    ln=ln.replace(/[\s,、]+$/,"").trim();
+    if(!ln&&!booth)return;
+    items.push({id:uid(),name:ln||"("+booth+")",booth:booth,seller:"",price:price,qty:qty,note:"",must:false,bought:false,thumb:"",pins:[]});
+    n++;
+  });
+  $("#bulkTxt").value="";saveItems();render();closeSheet("#shBulk");toast("已加入 "+n+" 個品項");
+};
+
+/* service worker：第一次連網開過之後就能完全離線 */
+if("serviceWorker" in navigator && location.protocol.indexOf("http")===0){
+  navigator.serviceWorker.register("./sw.js").catch(function(){});
+}
+
+/* init */
+(async function(){
+  await initStore();
+  var c=await sget(K_CFG),it=await sget(K_ITEMS);
+  if(c)cfg=Object.assign(cfg,c);
+  if(Array.isArray(it))items=it;
+  $("#evName").textContent=cfg.ev;
+  render();
+})();
+})();
+</script>
